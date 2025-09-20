@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Language Translator</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container narrow header-inner">
+        <h1 class="brand" title="Language Translator">Language Translator</h1>
+        <div class="theme-toggle" title="Toggle dark mode">
+          <button id="themeToggle">🌙</button>
+        </div>
+      </div>
+    </header>
+    <main class="container narrow">
+      <section class="card">
+        <form id="translate-form">
+          <div class="grid">
+            <div>
+              <label class="label">From</label>
+              <select id="from" class="select">
+                <option value="auto">Auto-detect</option>
+                {% for code, name in lang_options %}
+                  <option value="{{ code }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="swap-col">
+              <button type="button" id="swapBtn" class="icon-btn" title="Swap languages">⇄</button>
+            </div>
+            <div>
+              <label class="label">To</label>
+              <select id="to" class="select">
+                {% for code, name in lang_options %}
+                  <option value="{{ code }}" {% if code == 'en' %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <textarea id="input" class="textarea" placeholder="Enter text to translate"></textarea>
+          <div class="actions">
+            <button type="submit" id="translateBtn" class="btn primary">Translate</button>
+            <button type="button" id="copyInput" class="btn">Copy</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="result-header">
+          <h2>Result</h2>
+          <div class="result-actions">
+            <button id="copyOutput" class="btn">Copy</button>
+            <button id="play-audio" class="btn" {% if not tts_available %}disabled{% endif %}>Play Audio</button>
+          </div>
+        </div>
+        <textarea id="output" class="textarea" readonly></textarea>
+        <div class="actions">
+          <audio id="player" controls style="width:100%"></audio>
+        </div>
+      </section>
+      
+    </main>
+
+    <script>
+      document.getElementById('translate-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = document.getElementById('input').value;
+        const to = document.getElementById('to').value;
+        const from = document.getElementById('from').value;
+        const r = await fetch('/api/translate', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ text, to, from })
+        });
+        const data = await r.json();
+        if (data.error) { alert(data.error); return; }
+        document.getElementById('output').value = data.translated || '';
+      });
+
+      document.getElementById('play-audio').addEventListener('click', async () => {
+        const text = document.getElementById('output').value;
+        const lang = document.getElementById('to').value;
+        if (!text) { alert('Translate text first.'); return; }
+        const r = await fetch('/api/save-audio', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ text, lang })
+        });
+        const data = await r.json();
+        if (data.error) { alert(data.error); return; }
+        const player = document.getElementById('player');
+        player.src = '/audios/' + encodeURIComponent(data.saved) + '?v=' + Date.now();
+        try { await player.play(); } catch (_) {}
+      });
+
+      // Swap languages
+      document.getElementById('swapBtn').addEventListener('click', () => {
+        const from = document.getElementById('from');
+        const to = document.getElementById('to');
+        const temp = from.value;
+        from.value = to.value;
+        to.value = temp;
+        const input = document.getElementById('input');
+        const output = document.getElementById('output');
+        if (output.value) {
+          input.value = output.value;
+          output.value = '';
+        }
+      });
+
+      // Copy helpers
+      const copy = (id) => {
+        const el = document.getElementById(id);
+        el.select();
+        document.execCommand('copy');
+      };
+      document.getElementById('copyInput').addEventListener('click', () => copy('input'));
+      document.getElementById('copyOutput').addEventListener('click', () => copy('output'));
+
+      // Loading state
+      const translateBtn = document.getElementById('translateBtn');
+      const setLoading = (v) => {
+        translateBtn.disabled = v;
+        translateBtn.textContent = v ? 'Translating…' : 'Translate';
+      };
+      const form = document.getElementById('translate-form');
+      form.addEventListener('submit', async (e) => {
+        setLoading(true);
+        try {
+          // handler already attached
+        } finally {
+          setLoading(false);
+        }
+      }, true);
+      // Dark mode toggle
+      const toggleBtn = document.getElementById('themeToggle');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const saved = localStorage.getItem('theme');
+      if ((saved === 'dark') || (!saved && prefersDark)) document.documentElement.classList.add('dark');
+      toggleBtn.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+      });
+
+    </script>
+  </body>
+  </html>
+
+

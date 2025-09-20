@@ -1,0 +1,7 @@
+googletrans==4.0.0rc1
+deep-translator==1.11.4
+gTTS==2.5.3
+playsound==1.2.2
+colorama==0.4.6
+Flask==3.0.3
+
